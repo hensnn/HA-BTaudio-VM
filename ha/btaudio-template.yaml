@@ -1,0 +1,43 @@
+# BT audio server - senzory stavu Bluetooth.
+# Stav sem posila sluzba bt-audio-daemon pres webhook (pri kazde zmene a jednou za minutu).
+# Zapojeni: v configuration.yaml pod "template:" pridat radek   - !include btaudio-template.yaml
+# a do secrets.yaml radek   btaudio_webhook_id: <ID, ktere vypsal 13-vm-daemon-instalace.sh>
+trigger:
+  - trigger: webhook
+    webhook_id: !secret btaudio_webhook_id
+    allowed_methods:
+      - POST
+    local_only: true
+binary_sensor:
+  - name: "BT audio hraje"
+    unique_id: btaudio_bt_playing
+    icon: mdi:bluetooth-audio
+    state: "{{ trigger.json.bt_playing }}"
+  - name: "BT audio pripojeno"
+    unique_id: btaudio_bt_connected
+    device_class: connectivity
+    state: "{{ trigger.json.bt_connected }}"
+  - name: "BT audio parovani"
+    unique_id: btaudio_pairing
+    icon: mdi:bluetooth-connect
+    state: "{{ trigger.json.pairing }}"
+sensor:
+  - name: "BT audio zarizeni"
+    unique_id: btaudio_bt_device
+    icon: mdi:cellphone-sound
+    state: "{{ trigger.json.bt_device or 'nepřipojeno' }}"
+  - name: "BT audio skladba"
+    unique_id: btaudio_bt_track
+    icon: mdi:music-note-bluetooth
+    state: "{{ (trigger.json.bt_title or '—')[:250] }}"
+    attributes:
+      interpret: "{{ trigger.json.bt_artist }}"
+      album: "{{ trigger.json.bt_album }}"
+      stav_prehravace: "{{ trigger.json.bt_status }}"
+      radio_se_obnovi: "{{ trigger.json.radio_interrupted }}"
+  - name: "BT audio sparovana zarizeni"
+    unique_id: btaudio_paired
+    icon: mdi:cellphone-link
+    state: "{{ trigger.json.paired | default([]) | count }}"
+    attributes:
+      seznam: "{{ trigger.json.paired | default([]) }}"

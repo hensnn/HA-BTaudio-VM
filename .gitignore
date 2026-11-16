@@ -1,0 +1,14 @@
+# nic z tohoho do repozitare nepatri
+secrets.yaml
+*.secret
+*.pub
+*.pem
+*.key
+pve.txt
+.env
+bt-diag-*.txt
+*.log
+*.bak*
+__pycache__/
+*.pyc
+.btaudio-tmp/

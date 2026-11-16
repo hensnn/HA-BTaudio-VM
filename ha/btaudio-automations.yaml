@@ -1,0 +1,71 @@
+# BT audio server - automatizace pro Home Assistant. Pridat na konec automations.yaml.
+# Uprav si entity: media_player.btaudio = prehravac MPD z VM,
+# switch.zesilovac = vypinac zesilovace (pokud zadny nemas, prvni dve automatizace vynech).
+- id: btaudio_zesilovac_zapnout
+  alias: "Rádio: zapnout zesilovač při přehrávání"
+  description: Zapne zesilovač, když začne hrát rádio nebo mobil přes Bluetooth.
+  mode: single
+  triggers:
+    - trigger: state
+      entity_id: media_player.btaudio
+      to: playing
+    - trigger: state
+      entity_id: binary_sensor.bt_audio_hraje
+      to: "on"
+  conditions:
+    - condition: state
+      entity_id: switch.zesilovac
+      state: "off"
+  actions:
+    - action: switch.turn_on
+      target:
+        entity_id: switch.zesilovac
+
+- id: btaudio_zesilovac_vypnout
+  alias: "Rádio: vypnout zesilovač po 5 minutách ticha"
+  description: Vypne zesilovač, když 5 minut nehraje rádio ani mobil přes Bluetooth.
+  mode: single
+  triggers:
+    - trigger: state
+      entity_id: media_player.btaudio
+      from: playing
+      for: "00:05:00"
+    - trigger: state
+      entity_id: binary_sensor.bt_audio_hraje
+      to: "off"
+      for: "00:05:00"
+  conditions:
+    - condition: not
+      conditions:
+        - condition: state
+          entity_id: media_player.btaudio
+          state: playing
+    - condition: state
+      entity_id: binary_sensor.bt_audio_hraje
+      state: "off"
+    - condition: state
+      entity_id: switch.zesilovac
+      state: "on"
+  actions:
+    - action: switch.turn_off
+      target:
+        entity_id: switch.zesilovac
+
+- id: btaudio_sparovane_mobily
+  alias: "Rádio: seznam spárovaných mobilů"
+  description: Udržuje výběr „Spárovaný mobil" podle toho, co je spárované s BT audio serverem.
+  mode: restart
+  triggers:
+    - trigger: state
+      entity_id: sensor.bt_audio_sparovana_zarizeni
+    - trigger: homeassistant
+      event: start
+  actions:
+    - delay: "00:00:05"
+    - action: input_select.set_options
+      target:
+        entity_id: input_select.btaudio_mobil
+      data:
+        options: >-
+          {% set l = state_attr('sensor.bt_audio_sparovana_zarizeni', 'seznam') %}
+          {{ l if l else ['(žádný)'] }}

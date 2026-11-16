@@ -1,0 +1,29 @@
+# BT audio server - prikazy pro VM btaudio (192.168.1.20 nahrad adresou sve VM).
+# Vlozit POD existujici klic "rest_command:"
+# v configuration.yaml (odsazeni dvema mezerami, jak je tady).
+  btaudio_parovani:
+    url: "http://192.168.1.20:8377/pair"
+    method: post
+  btaudio_parovani_stop:
+    url: "http://192.168.1.20:8377/pair/stop"
+    method: post
+  btaudio_bt_play:
+    url: "http://192.168.1.20:8377/bt/play"
+    method: post
+  btaudio_bt_pause:
+    url: "http://192.168.1.20:8377/bt/pause"
+    method: post
+  btaudio_bt_next:
+    url: "http://192.168.1.20:8377/bt/next"
+    method: post
+  btaudio_bt_previous:
+    url: "http://192.168.1.20:8377/bt/previous"
+    method: post
+  btaudio_bt_odpojit:
+    url: "http://192.168.1.20:8377/bt/disconnect"
+    method: post
+  btaudio_bt_odebrat:
+    url: "http://192.168.1.20:8377/bt/remove"
+    method: post
+    content_type: "application/json"
+    payload: "{{ {'device': states('input_select.btaudio_mobil')} | to_json }}"

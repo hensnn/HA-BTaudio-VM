@@ -1,0 +1,209 @@
+# BT audio server - pohled "Rádio" pro dashboard Home Assistantu.
+# Uprav si entity (media_player.btaudio, switch.zesilovac) a nazvy radii.
+# Vlozeni: dashboard -> Upravit -> + (pridat pohled) -> tri tecky -> Upravit v YAML -> vlozit cely obsah.
+type: sections
+title: Rádio
+path: radio
+icon: mdi:radio
+max_columns: 2
+sections:
+  - type: grid
+    cards:
+      - type: heading
+        heading: Rádio
+        heading_style: title
+        icon: mdi:radio
+      - type: tile
+        entity: switch.zesilovac
+        name: Zesilovač
+        icon: mdi:amplifier
+        color: amber
+        tap_action:
+          action: toggle
+        grid_options:
+          columns: 12
+          rows: 1
+      - type: button
+        name: CRo Radiozurnal
+        icon: mdi:radio
+        show_state: false
+        tap_action:
+          action: perform-action
+          perform_action: media_player.select_source
+          target:
+            entity_id: media_player.btaudio
+          data:
+            source: CRo Radiozurnal
+        grid_options:
+          columns: 4
+          rows: 2
+      - type: button
+        name: CRo Dvojka
+        icon: mdi:radio
+        show_state: false
+        tap_action:
+          action: perform-action
+          perform_action: media_player.select_source
+          target:
+            entity_id: media_player.btaudio
+          data:
+            source: CRo Dvojka
+        grid_options:
+          columns: 4
+          rows: 2
+      - type: button
+        name: CRo Vltava
+        icon: mdi:radio
+        show_state: false
+        tap_action:
+          action: perform-action
+          perform_action: media_player.select_source
+          target:
+            entity_id: media_player.btaudio
+          data:
+            source: CRo Vltava
+        grid_options:
+          columns: 4
+          rows: 2
+      - type: media-control
+        entity: media_player.btaudio
+        grid_options:
+          columns: 12
+      - type: tile
+        entity: media_player.btaudio
+        name: Hlasitost rádia
+        icon: mdi:volume-high
+        features:
+          - type: media-player-volume-slider
+        grid_options:
+          columns: 12
+      - type: button
+        name: Zastavit rádio
+        icon: mdi:stop
+        show_state: false
+        tap_action:
+          action: perform-action
+          perform_action: media_player.media_stop
+          target:
+            entity_id: media_player.btaudio
+        grid_options:
+          columns: 12
+          rows: 1
+  - type: grid
+    cards:
+      - type: heading
+        heading: Bluetooth z mobilu
+        heading_style: title
+        icon: mdi:bluetooth-audio
+      - type: tile
+        entity: binary_sensor.bt_audio_pripojeno
+        name: Mobil
+        icon: mdi:cellphone-sound
+        grid_options:
+          columns: 6
+          rows: 1
+      - type: tile
+        entity: binary_sensor.bt_audio_hraje
+        name: Hraje z mobilu
+        color: blue
+        grid_options:
+          columns: 6
+          rows: 1
+      - type: tile
+        entity: sensor.bt_audio_zarizeni
+        name: Zařízení
+        grid_options:
+          columns: 12
+          rows: 1
+      - type: tile
+        entity: sensor.bt_audio_skladba
+        name: Skladba / epizoda
+        state_content:
+          - state
+          - interpret
+        grid_options:
+          columns: 12
+          rows: 1
+      - type: button
+        icon: mdi:skip-previous
+        show_name: false
+        show_state: false
+        tap_action:
+          action: perform-action
+          perform_action: rest_command.btaudio_bt_previous
+        grid_options:
+          columns: 3
+          rows: 1
+      - type: button
+        icon: mdi:play
+        show_name: false
+        show_state: false
+        tap_action:
+          action: perform-action
+          perform_action: rest_command.btaudio_bt_play
+        grid_options:
+          columns: 3
+          rows: 1
+      - type: button
+        icon: mdi:pause
+        show_name: false
+        show_state: false
+        tap_action:
+          action: perform-action
+          perform_action: rest_command.btaudio_bt_pause
+        grid_options:
+          columns: 3
+          rows: 1
+      - type: button
+        icon: mdi:skip-next
+        show_name: false
+        show_state: false
+        tap_action:
+          action: perform-action
+          perform_action: rest_command.btaudio_bt_next
+        grid_options:
+          columns: 3
+          rows: 1
+      - type: tile
+        entity: binary_sensor.bt_audio_parovani
+        name: Párování nového mobilu (3 min)
+        icon: mdi:bluetooth-connect
+        color: purple
+        tap_action:
+          action: perform-action
+          perform_action: rest_command.btaudio_parovani
+          confirmation:
+            text: Otevřít na 3 minuty párování? Zařízení „BTaudio" bude viditelné pro všechny v dosahu.
+        grid_options:
+          columns: 12
+          rows: 1
+      - type: button
+        name: Odpojit mobil
+        icon: mdi:bluetooth-off
+        show_state: false
+        tap_action:
+          action: perform-action
+          perform_action: rest_command.btaudio_bt_odpojit
+        grid_options:
+          columns: 12
+          rows: 1
+      - type: tile
+        entity: input_select.btaudio_mobil
+        name: Spárované mobily
+        icon: mdi:cellphone-link
+        features:
+          - type: select-options
+        grid_options:
+          columns: 12
+      - type: button
+        name: Odebrat vybraný mobil
+        icon: mdi:cellphone-remove
+        show_state: false
+        tap_action:
+          action: perform-action
+          perform_action: rest_command.btaudio_bt_odebrat
+          confirmation:
+            text: Zrušit spárování vybraného mobilu? Pro další použití ho bude potřeba spárovat znovu.
+        grid_options:
+          columns: 12
+          rows: 1

@@ -1,0 +1,5 @@
+# skripty a konfigurace musi mit linuxove konce radku i pri checkoutu na Windows
+*.sh    text eol=lf
+*.py    text eol=lf
+*.yaml  text eol=lf
+*.md    text eol=lf
