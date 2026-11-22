@@ -143,6 +143,7 @@ Dashboard, senzory Bluetooth, párování z HA a automatika zesilovače: [docs/h
 | `SHORT_PLAY` | `10` | co je „krátký zvuk" (s) |
 | `PAUSE_PHONE_ON_RADIO` | `yes` | puštění rádia pozastaví mobil |
 | `PAIR_WINDOW` | `180` | délka párovacího okna (s) |
+| `STUTTER_RESTART` | `yes` | když se rádio začne zadrhávat, znovu navázat stream |
 
 ### Přidání rádia
 
@@ -172,6 +173,7 @@ Tři stanice, které zakládá instalační skript, jsou jen ukázka – uprav s
 | Dongle není vidět (`ls /sys/class/bluetooth` je prázdné) | `sudo dmesg \| grep -i -E 'bluetooth\|rtl'` – chybí firmware nebo dongle Linux neumí |
 | Zvukovka není vidět | `cat /proc/asound/cards`; drží ji jiná běžící VM? |
 | HA se k přehrávači nepřipojí | `ss -ltn \| grep 6600` ve VM |
+| Rádio se po hodinách začne zadrhávat | hlídá to služba sama (`STUTTER_RESTART`); v logu je „radio se zadrhava", viz [poznámky](docs/poznamky-k-navrhu.md#zadrhávání-rádia-po-hodinách-hraní) |
 | Šum, nekvalitní zvuk | [poznámky k návrhu – zvuk](docs/poznamky-k-navrhu.md#kvalita-zvuku) |
 | Stav služby | `curl -s http://127.0.0.1:8377/status` ve VM |
 

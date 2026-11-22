@@ -58,6 +58,9 @@ PAUSE_PHONE_ON_RADIO=yes
 
 # Delka parovaciho okna (s)
 PAIR_WINDOW=180
+
+# Kdyz se radio zacne zadrhavat (MPD dosla zasoba dat), znovu navazat stream (yes/no)
+STUTTER_RESTART=yes
 CONF
   chmod 640 /etc/bt-audio.conf
 fi

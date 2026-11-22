@@ -66,6 +66,18 @@ Zvukovku může v ALSA otevřít jen jeden program. Proto je nad ní `dmix`, do 
 
 Rádio se při přerušení zastavuje (`stop`), ne pozastavuje: u živého streamu by pauza po čase skončila chybou nebo přehrála zastaralý obsah.
 
+## Zadrhávání rádia po hodinách hraní
+
+Příznak: rádio hraje několik hodin čistě, pak začne zhruba každých 5 sekund krátce vypadávat a nepřestane, dokud ho nepustíš znovu. V logu MPD se opakuje `alsa_output: Decoder is too slow; playing silence to avoid xrun`.
+
+Co se děje: u živého streamu má MPD jen malou zásobu dat – úvodní dávku, kterou server pošle při připojení (jednotky až nízké desítky sekund). Data pak přicházejí stejnou rychlostí, jakou se přehrávají, takže zásoba už nikdy nenaroste. Jakmile se vyčerpá, MPD při každém výpadku vloží kousek ticha a jede dál s nulovou rezervou. Starší MPD (a s ním Volumio) mělo volbu `buffer_before_play`, která rezervu obnovovala; MPD 0.21 a novější ji nemá.
+
+Co zásobu vyčerpá, se nám nepodařilo jednoznačně určit. Měřením jsme vyloučili zvukovku (odebírá vzorky s odchylkou 14 ppm), síť VM i přepínání kvůli Bluetooth. Zbývá drobný rozdíl hodin mezi vysílačem streamu a přehrávačem a krátké výpadky na cestě ke streamu.
+
+Řešení: `bt-audio-daemon` sleduje log MPD. Po dvou hláškách během 15 sekund stream zastaví a pustí znovu (nejvýš jednou za minutu), čímž přijde nová úvodní dávka. Místo hodin zadrhávání je z toho jedno krátké přerušení. Vypíná se volbou `STUTTER_RESTART=no`.
+
+Ověřeno pokusem: při umělém omezení příchozích dat streamu na 48 kbit/s hlídač zasáhl 6 sekund po prvním výpadku.
+
 ## Drobnosti, které stály čas
 
 - **MPD v Debianu poslouchá jen na localhostu.** Startuje přes systemd socket a `bind_to_address` v `mpd.conf` se při tom ignoruje. Port do sítě se otevírá drop-inem pro `mpd.socket`.

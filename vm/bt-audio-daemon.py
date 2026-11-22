@@ -31,6 +31,7 @@ CONF = {
     "SHORT_PLAY": "10",            # co je "kratky zvuk" (s)
     "PAUSE_PHONE_ON_RADIO": "yes", # pusteni radia behem hrani z mobilu mobil pozastavi
     "PAIR_WINDOW": "180",          # delka parovaciho okna (s)
+    "STUTTER_RESTART": "yes",      # kdyz se radio zacne zadrhavat, znovu navazat stream
 }
 
 lock = threading.RLock()
@@ -275,6 +276,46 @@ def mpd_loop():
             time.sleep(5)
 
 
+def restart_stream():
+    with lock:
+        if state["running"] or state["radio"] != "play":
+            return
+        state["own_play_until"] = time.time() + 8
+    log("radio se zadrhava (dosla zasoba dat) -> znovu navazuji stream")
+    run(["mpc", "-q", "stop"])
+    run(["mpc", "-q", "play"])
+    wake.set()
+
+
+def mpd_log_loop():
+    """Hlida zadrhavani radia.
+
+    Zivy stream ma v MPD jen malou zasobu dat (uvodni davku ze serveru). Kdyz se
+    po hodinach vycerpa, MPD zacne kazdych par sekund vkladat ticho ("Decoder is
+    too slow; playing silence to avoid xrun") a samo se z toho nedostane - zasobu
+    uz nema z ceho obnovit. Nove pripojeni ke streamu prinese novou davku.
+    """
+    hits = []
+    last_restart = 0.0
+    while True:
+        try:
+            p = subprocess.Popen(["journalctl", "-u", "mpd", "-f", "-n", "0", "-o", "cat"],
+                                 stdout=subprocess.PIPE, text=True, bufsize=1)
+            for line in p.stdout:
+                if "Decoder is too slow" not in line:
+                    continue
+                now = time.time()
+                hits = [t for t in hits if now - t < 15] + [now]
+                if len(hits) >= 2 and now - last_restart > 60 and yes("STUTTER_RESTART"):
+                    hits = []
+                    last_restart = now
+                    restart_stream()
+            p.wait()
+        except Exception as e:  # noqa: BLE001
+            log(f"sledovani logu MPD: {e}")
+        time.sleep(5)
+
+
 # ---------------------------------------------------------------- bluealsa
 
 def sync_running():
@@ -467,7 +508,7 @@ class Api(BaseHTTPRequestHandler):
 def main():
     load_conf()
     log("bt-audio-daemon startuje; webhook " + ("nastaven" if CONF["HA_WEBHOOK_URL"] else "NENASTAVEN"))
-    for target in (bluealsa_loop, mpd_loop, push_loop):
+    for target in (bluealsa_loop, mpd_loop, mpd_log_loop, push_loop):
         threading.Thread(target=target, daemon=True).start()
     srv = ThreadingHTTPServer(("0.0.0.0", int(num("API_PORT", 8377))), Api)
     srv.serve_forever()
