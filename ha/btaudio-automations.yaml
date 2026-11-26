@@ -69,3 +69,28 @@
         options: >-
           {% set l = state_attr('sensor.bt_audio_sparovana_zarizeni', 'seznam') %}
           {{ l if l else ['(žádný)'] }}
+
+- id: btaudio_prehravac_obnovit
+  alias: "Rádio: znovu načíst přehrávač, když je nedostupný"
+  description: >-
+    Integrace MPD se po výpadku nebo restartu VM umí zaseknout a přehrávač pak zůstane
+    nedostupný, i když už VM běží. Znovunačtení integrace to spraví.
+  mode: single
+  triggers:
+    - trigger: state
+      entity_id: media_player.btaudio
+      to: unavailable
+      for: "00:03:00"
+    - trigger: homeassistant
+      event: start
+    - trigger: time_pattern
+      minutes: "/15"
+  conditions:
+    - condition: state
+      entity_id: media_player.btaudio
+      state: unavailable
+      for: "00:03:00"
+  actions:
+    - action: homeassistant.reload_config_entry
+      target:
+        entity_id: media_player.btaudio

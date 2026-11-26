@@ -144,6 +144,7 @@ Dashboard, senzory Bluetooth, párování z HA a automatika zesilovače: [docs/h
 | `PAUSE_PHONE_ON_RADIO` | `yes` | puštění rádia pozastaví mobil |
 | `PAIR_WINDOW` | `180` | délka párovacího okna (s) |
 | `STUTTER_RESTART` | `yes` | když se rádio začne zadrhávat, znovu navázat stream |
+| `OUTPUT_HEAL` | `yes` | když přehrávač neotevře zvukový výstup, restartovat ho a zkusit hrát znovu |
 
 ### Přidání rádia
 
@@ -174,6 +175,8 @@ Tři stanice, které zakládá instalační skript, jsou jen ukázka – uprav s
 | Zvukovka není vidět | `cat /proc/asound/cards`; drží ji jiná běžící VM? |
 | HA se k přehrávači nepřipojí | `ss -ltn \| grep 6600` ve VM |
 | Rádio se po hodinách začne zadrhávat | hlídá to služba sama (`STUTTER_RESTART`); v logu je „radio se zadrhava", viz [poznámky](docs/poznamky-k-navrhu.md#zadrhávání-rádia-po-hodinách-hraní) |
+| Rádio nehraje nebo chrčí, v logu MPD je „Failed to open/play" | služba přehrávač sama restartuje (`OUTPUT_HEAL`); historie stavu je v `/var/log/bt-audio-monitor.log` (viz `14-vm-monitor-instalace.sh`) |
+| Přehrávač je v HA nedostupný, i když VM běží | znovu načíst integraci MPD; automatizace z `ha/btaudio-automations.yaml` to dělá sama |
 | Šum, nekvalitní zvuk | [poznámky k návrhu – zvuk](docs/poznamky-k-navrhu.md#kvalita-zvuku) |
 | Stav služby | `curl -s http://127.0.0.1:8377/status` ve VM |
 
@@ -206,6 +209,7 @@ Další omezení: kodeky SBC, aptX, aptX-HD (AAC a LDAC balíček v Debianu nem�
 | `scripts/11-vm-instalace.sh` | VM | ALSA, MPD, BlueZ, bluez-alsa |
 | `scripts/12-vm-parovani.sh` | VM | párovací okno z příkazové řádky |
 | `scripts/13-vm-daemon-instalace.sh` | VM | nainstaluje řídicí službu |
+| `scripts/14-vm-monitor-instalace.sh` | VM | volitelný záznamník stavu zvukové cesty (diagnostika) |
 | `vm/bt-audio-daemon.py` | VM | řídicí služba |
 | `ha/*.yaml` | Home Assistant | senzory, příkazy, automatizace, dashboard |
 | `docs/home-assistant.md` | – | zapojení do Home Assistantu |

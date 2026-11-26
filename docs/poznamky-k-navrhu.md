@@ -78,6 +78,18 @@ Co zásobu vyčerpá, se nám nepodařilo jednoznačně určit. Měřením jsme 
 
 Ověřeno pokusem: při umělém omezení příchozích dat streamu na 48 kbit/s hlídač zasáhl 6 sekund po prvním výpadku.
 
+## Selhání zvukového výstupu po dlouhém běhu
+
+Jednou se po několika dnech běhu stalo, že rádio jen chrčelo a pak nehrálo nic, ani Bluetooth. V logu MPD bylo `Failed to play on … snd_pcm_poll_descriptors() failed: Broken pipe` a každý další pokus skončil `Failed to open audio output`. Pomohl až restart VM. Příčinu se nepodařilo najít: jádro VM ani hostitel v tu chvíli nic nehlásily a při pozdější kontrole přes `usbmon` na hostiteli odcházela na zvukovku bezchybná data (1000 paketů za sekundu po 192 bajtech).
+
+Co je proti tomu nasazené:
+
+- **Samooprava ve službě** (`OUTPUT_HEAL`): když MPD zahlásí selhání výstupu, služba restartuje MPD a `bluealsa-aplay` (nové procesy si sdílený výstup založí znovu) a zkusí hrát. Nejvýš jednou za 5 minut. Ověřeno pokusem s uměle obsazenou zvukovkou; proti skutečné závadě zatím ne.
+- **Záznamník** (`14-vm-monitor-instalace.sh`): každou minutu zapíše stav výstupu a skutečnou rychlost odběru vzorků. Při příští závadě bude vidět, kdy a jak začala.
+- **Home Assistant**: integrace MPD po výpadku VM někdy zůstane nedostupná, i když VM už běží. Automatizace ji po 3 minutách nedostupnosti znovu načte.
+
+Užitečná kontrola na hostiteli, když zvuk zlobí: `modprobe usbmon` a `cat /sys/kernel/debug/usb/usbmon/<sběrnice>u` – izochronní pakety na zvukovku mají mít stav 0 a délku 192 bajtů (48 kHz, stereo, 16 bitů).
+
 ## Drobnosti, které stály čas
 
 - **MPD v Debianu poslouchá jen na localhostu.** Startuje přes systemd socket a `bind_to_address` v `mpd.conf` se při tom ignoruje. Port do sítě se otevírá drop-inem pro `mpd.socket`.

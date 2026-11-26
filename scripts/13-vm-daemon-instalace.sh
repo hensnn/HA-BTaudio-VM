@@ -61,6 +61,9 @@ PAIR_WINDOW=180
 
 # Kdyz se radio zacne zadrhavat (MPD dosla zasoba dat), znovu navazat stream (yes/no)
 STUTTER_RESTART=yes
+
+# Kdyz MPD neotevre zvukovy vystup, restartovat ho a zkusit hrat znovu (yes/no)
+OUTPUT_HEAL=yes
 CONF
   chmod 640 /etc/bt-audio.conf
 fi

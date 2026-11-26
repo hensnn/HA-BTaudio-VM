@@ -71,6 +71,7 @@ Přidej na konec `automations.yaml`:
 - **Zapnout zesilovač při přehrávání** – když začne hrát rádio nebo mobil.
 - **Vypnout zesilovač po 5 minutách ticha.**
 - **Seznam spárovaných mobilů** – udržuje možnosti výběru z kroku 4.
+- **Znovu načíst přehrávač, když je nedostupný** – integrace MPD se po výpadku nebo restartu VM umí zaseknout; když je přehrávač nedostupný déle než 3 minuty, automatizace integraci znovu načte (zkouší to každých 15 minut).
 
 Pozor: automatika o jiných zdrojích zvuku neví. Pokud zesilovač používáš i pro něco dalšího, doplň ten přehrávač do spouštěčů a podmínek obou automatizací, jinak ti ho po 5 minutách vypne.
 

@@ -32,6 +32,7 @@ CONF = {
     "PAUSE_PHONE_ON_RADIO": "yes", # pusteni radia behem hrani z mobilu mobil pozastavi
     "PAIR_WINDOW": "180",          # delka parovaciho okna (s)
     "STUTTER_RESTART": "yes",      # kdyz se radio zacne zadrhavat, znovu navazat stream
+    "OUTPUT_HEAL": "yes",          # kdyz MPD neotevre zvukovy vystup, restartovat ho
 }
 
 lock = threading.RLock()
@@ -287,8 +288,25 @@ def restart_stream():
     wake.set()
 
 
+def heal_output():
+    """MPD nedokaze otevrit zvukovy vystup (napr. 'Broken pipe' v dmix po dlouhem hrani).
+
+    Novy proces MPD a bluealsa-aplay si sdileny vystup zalozi znovu; pak zkusit hrat.
+    """
+    log("zvukovy vystup selhal -> restartuji MPD a bluealsa-aplay")
+    subprocess.run(["systemctl", "restart", "bluealsa-aplay.service", "mpd.service"],
+                   capture_output=True, timeout=60)
+    time.sleep(3)
+    with lock:
+        state["own_play_until"] = time.time() + 8
+    run(["mpc", "-q", "play"])
+    time.sleep(4)
+    log("po restartu MPD: " + ("hraje" if radio_state() == "play" else "NEHRAJE - vystup je porad nedostupny"))
+    wake.set()
+
+
 def mpd_log_loop():
-    """Hlida zadrhavani radia.
+    """Hlida log MPD: selhani zvukoveho vystupu a zadrhavani radia.
 
     Zivy stream ma v MPD jen malou zasobu dat (uvodni davku ze serveru). Kdyz se
     po hodinach vycerpa, MPD zacne kazdych par sekund vkladat ticho ("Decoder is
@@ -297,11 +315,19 @@ def mpd_log_loop():
     """
     hits = []
     last_restart = 0.0
+    last_heal = 0.0
     while True:
         try:
             p = subprocess.Popen(["journalctl", "-u", "mpd", "-f", "-n", "0", "-o", "cat"],
                                  stdout=subprocess.PIPE, text=True, bufsize=1)
             for line in p.stdout:
+                # MPD hlasi selhani vystupu ruznymi slovy podle toho, kde k nemu dojde
+                if "Failed to open" in line or "Failed to play on" in line:
+                    if time.time() - last_heal > 300 and yes("OUTPUT_HEAL"):
+                        last_heal = time.time()
+                        heal_output()
+                        last_heal = time.time()
+                    continue
                 if "Decoder is too slow" not in line:
                     continue
                 now = time.time()
