@@ -28,14 +28,16 @@ btaudio_webhook_id: btaudio-xxxxxxxxxxxxxxxxxxxxxxxx
 
 ID je tajné – nedávej ho do repozitáře ani do sdílených konfigurací.
 
-### 2. Senzory – `btaudio-template.yaml`
+### 2. Balíček – `packages/btaudio.yaml`
 
-Zkopíruj soubor do `/config` a v `configuration.yaml` ho přidej pod `template:`:
+Senzory, příkazy i výběr mobilu jsou v jednom okomentovaném souboru, takže se nemíchají s ostatní konfigurací. Zkopíruj [`ha/packages/btaudio.yaml`](../ha/packages/btaudio.yaml) do `/config/packages/` a v `configuration.yaml` zapni balíčky:
 
 ```yaml
-template:
-  - !include btaudio-template.yaml
+homeassistant:
+  packages: !include_dir_named packages
 ```
+
+Pokud klíč `homeassistant:` už máš, přidej pod něj jen řádek `packages:`. V balíčku nahraď `192.168.1.20` adresou své VM.
 
 Vzniknou entity:
 
@@ -48,9 +50,7 @@ Vzniknou entity:
 | `sensor.bt_audio_skladba` | název skladby / epizody z mobilu (atributy: interpret, album, stav přehrávače) |
 | `sensor.bt_audio_sparovana_zarizeni` | počet spárovaných zařízení (atribut `seznam`) |
 
-### 3. Příkazy – `btaudio-rest_command.yaml`
-
-Obsah vlož pod klíč `rest_command:` v `configuration.yaml`.
+příkazy:
 
 | Příkaz | Co udělá |
 |---|---|
@@ -60,26 +60,24 @@ Obsah vlož pod klíč `rest_command:` v `configuration.yaml`.
 | `rest_command.btaudio_bt_odpojit` | odpojí připojený mobil |
 | `rest_command.btaudio_bt_odebrat` | zruší spárování mobilu vybraného v `input_select.btaudio_mobil` |
 
-### 4. Výběr mobilu – `btaudio-input_select.yaml`
+a výběr `input_select.btaudio_mobil`, jehož možnosti plní automatizace z kroku 3.
 
-Vlož do `configuration.yaml`. Seznam možností plní automatizace z kroku 5.
-
-### 5. Automatizace – `btaudio-automations.yaml`
+### 3. Automatizace – `btaudio-automations.yaml`
 
 Přidej na konec `automations.yaml`:
 
 - **Zapnout zesilovač při přehrávání** – když začne hrát rádio nebo mobil.
 - **Vypnout zesilovač po 5 minutách ticha.**
-- **Seznam spárovaných mobilů** – udržuje možnosti výběru z kroku 4.
+- **Seznam spárovaných mobilů** – udržuje možnosti výběru mobilu z balíčku.
 - **Znovu načíst přehrávač, když je nedostupný** – integrace MPD se po výpadku nebo restartu VM umí zaseknout; když je přehrávač nedostupný déle než 3 minuty, automatizace integraci znovu načte (zkouší to každých 15 minut).
 
 Pozor: automatika o jiných zdrojích zvuku neví. Pokud zesilovač používáš i pro něco dalšího, doplň ten přehrávač do spouštěčů a podmínek obou automatizací, jinak ti ho po 5 minutách vypne.
 
-### 6. Dashboard – `dashboard-radio.yaml`
+### 4. Dashboard – `dashboard-radio.yaml`
 
 Dashboard → Upravit → přidat pohled → Upravit v YAML → vložit obsah souboru. Pohled obsahuje vypínač zesilovače, tlačítka rádií, přehrávač s hlasitostí, stav Bluetooth, název skladby, ovládání mobilu, párování, odpojení a odebrání mobilu. Používá jen vestavěné karty.
 
-### 7. Restart
+### 5. Restart
 
 Zkontroluj konfiguraci (Nástroje pro vývojáře → YAML → Zkontrolovat konfiguraci) a restartuj Home Assistant. Senzory se naplní do minuty.
 

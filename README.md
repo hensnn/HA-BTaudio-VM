@@ -214,7 +214,9 @@ Další omezení: kodeky SBC, aptX, aptX-HD (AAC a LDAC balíček v Debianu nem�
 | `scripts/13-vm-daemon-instalace.sh` | VM | nainstaluje řídicí službu |
 | `scripts/14-vm-monitor-instalace.sh` | VM | volitelný záznamník stavu zvukové cesty (diagnostika) |
 | `vm/bt-audio-daemon.py` | VM | řídicí služba |
-| `ha/*.yaml` | Home Assistant | senzory, příkazy, automatizace, dashboard |
+| `ha/packages/btaudio.yaml` | Home Assistant | balíček: senzory Bluetooth, příkazy pro VM, výběr mobilu |
+| `ha/btaudio-automations.yaml` | Home Assistant | automatizace zesilovače, seznamu mobilů a přehrávače |
+| `ha/dashboard-radio.yaml` | Home Assistant | pohled dashboardu |
 | `docs/home-assistant.md` | – | zapojení do Home Assistantu |
 | `docs/poznamky-k-navrhu.md` | – | proč je to udělané takhle, na co jsme narazili |
 | `LICENSE` | – | licence MIT |

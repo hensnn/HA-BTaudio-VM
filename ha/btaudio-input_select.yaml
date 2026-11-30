@@ -1,9 +1,0 @@
-# BT audio server - vyber sparovaneho mobilu pro odebrani. Pridat do configuration.yaml
-# (nejvyssi uroven; pokud uz klic "input_select:" existuje, vlozit jen vnitrek pod nej).
-# Seznam moznosti plni automatizace "Rádio: seznam spárovaných mobilů".
-input_select:
-  btaudio_mobil:
-    name: Spárovaný mobil
-    icon: mdi:cellphone-remove
-    options:
-      - "(žádný)"

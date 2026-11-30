@@ -1,0 +1,141 @@
+# =====================================================================
+# BT AUDIO SERVER – balíček pro Home Assistant
+# =====================================================================
+# Virtuálka, která hraje do zesilovače: internetová rádia (MPD) a zvuk
+# z mobilu přes Bluetooth. Projekt: https://github.com/hensnn/HA-BTaudio-VM
+#
+# Instalace:
+#   1) soubor zkopíruj do /config/packages/btaudio.yaml
+#   2) v configuration.yaml zapni balíčky (pokud klíč "homeassistant:" už máš,
+#      přidej pod něj jen druhý řádek):
+#          homeassistant:
+#            packages: !include_dir_named packages
+#   3) do secrets.yaml dej řádek, který vypsal 13-vm-daemon-instalace.sh:
+#          btaudio_webhook_id: btaudio-xxxxxxxxxxxxxxxxxxxxxxxx
+#   4) níže nahraď 192.168.1.20 adresou své VM
+#   5) zkontroluj konfiguraci a restartuj Home Assistant
+#
+# Je tu všechno, co k BT audiu patří do YAML:
+#     1) senzory stavu Bluetooth    (template)
+#     2) příkazy pro VM             (rest_command)
+#     3) výběr spárovaného mobilu   (input_select)
+#
+# Co k BT audiu patří, ale je jinde:
+#   - přehrávač rádií ...... integrace Music Player Daemon (Nastavení → Zařízení a služby)
+#   - automatizace ......... btaudio-automations.yaml (vložit do automations.yaml)
+#   - pohled dashboardu .... dashboard-radio.yaml
+
+
+# ---------------------------------------------------------------------
+# 1) SENZORY STAVU BLUETOOTH
+# ---------------------------------------------------------------------
+# Home Assistant se VM neptá. Stav posílá VM sama: služba bt-audio-daemon
+# zavolá webhook při každé změně a k tomu jednou za minutu.
+# Stejné webhook ID je ve VM v /etc/bt-audio.conf (řádek HA_WEBHOOK_URL);
+# při změně ho uprav na obou místech. ID je tajné, proto je v secrets.yaml.
+template:
+  - trigger:
+      - trigger: webhook
+        webhook_id: !secret btaudio_webhook_id
+        allowed_methods:
+          - POST
+        local_only: true          # přijmout jen z místní sítě
+
+    binary_sensor:
+      # z mobilu právě hraje zvuk
+      - name: "BT audio hraje"
+        unique_id: btaudio_bt_playing
+        icon: mdi:bluetooth-audio
+        state: "{{ trigger.json.bt_playing }}"
+
+      # mobil je připojený (nemusí hrát)
+      - name: "BT audio pripojeno"
+        unique_id: btaudio_bt_connected
+        device_class: connectivity
+        state: "{{ trigger.json.bt_connected }}"
+
+      # je otevřené párovací okno
+      - name: "BT audio parovani"
+        unique_id: btaudio_pairing
+        icon: mdi:bluetooth-connect
+        state: "{{ trigger.json.pairing }}"
+
+    sensor:
+      # jméno připojeného mobilu
+      - name: "BT audio zarizeni"
+        unique_id: btaudio_bt_device
+        icon: mdi:cellphone-sound
+        state: "{{ trigger.json.bt_device or 'nepřipojeno' }}"
+
+      # co mobil hraje (název skladby nebo epizody); podrobnosti jsou v atributech
+      - name: "BT audio skladba"
+        unique_id: btaudio_bt_track
+        icon: mdi:music-note-bluetooth
+        state: "{{ (trigger.json.bt_title or '—')[:250] }}"
+        attributes:
+          interpret: "{{ trigger.json.bt_artist }}"
+          album: "{{ trigger.json.bt_album }}"
+          stav_prehravace: "{{ trigger.json.bt_status }}"
+          radio_se_obnovi: "{{ trigger.json.radio_interrupted }}"   # po dohrání z mobilu se vrátí rádio
+
+      # počet spárovaných mobilů; jejich seznam je v atributu „seznam"
+      - name: "BT audio sparovana zarizeni"
+        unique_id: btaudio_paired
+        icon: mdi:cellphone-link
+        state: "{{ trigger.json.paired | default([]) | count }}"
+        attributes:
+          seznam: "{{ trigger.json.paired | default([]) }}"
+
+
+# ---------------------------------------------------------------------
+# 2) PŘÍKAZY PRO VM
+# ---------------------------------------------------------------------
+# Volají službu bt-audio-daemon ve VM (port 8377). Ta přijímá příkazy jen
+# z adres uvedených v API_ALLOW v /etc/bt-audio.conf.
+# Rádio se těmihle příkazy neovládá – to jde přes přehrávač MPD.
+rest_command:
+  # --- párování nového mobilu ---
+  btaudio_parovani:               # otevře párovací okno (výchozí 3 minuty)
+    url: "http://192.168.1.20:8377/pair"
+    method: post
+  btaudio_parovani_stop:          # zavře ho dřív
+    url: "http://192.168.1.20:8377/pair/stop"
+    method: post
+
+  # --- ovládání přehrávače v mobilu (AVRCP) ---
+  btaudio_bt_play:
+    url: "http://192.168.1.20:8377/bt/play"
+    method: post
+  btaudio_bt_pause:
+    url: "http://192.168.1.20:8377/bt/pause"
+    method: post
+  btaudio_bt_next:
+    url: "http://192.168.1.20:8377/bt/next"
+    method: post
+  btaudio_bt_previous:
+    url: "http://192.168.1.20:8377/bt/previous"
+    method: post
+
+  # --- odpojení a odebrání mobilu ---
+  btaudio_bt_odpojit:             # odpojí mobil, spárování zůstane
+    url: "http://192.168.1.20:8377/bt/disconnect"
+    method: post
+  btaudio_bt_odebrat:             # zruší spárování mobilu vybraného níže v input_select
+    url: "http://192.168.1.20:8377/bt/remove"
+    method: post
+    content_type: "application/json"
+    payload: "{{ {'device': states('input_select.btaudio_mobil')} | to_json }}"
+
+
+# ---------------------------------------------------------------------
+# 3) VÝBĚR SPÁROVANÉHO MOBILU
+# ---------------------------------------------------------------------
+# Nabídka pro tlačítko „Odebrat vybraný mobil". Možnosti sem doplňuje
+# automatizace „Rádio: seznam spárovaných mobilů" podle senzoru
+# sensor.bt_audio_sparovana_zarizeni; řádek „(žádný)" je jen výchozí hodnota.
+input_select:
+  btaudio_mobil:
+    name: Spárovaný mobil
+    icon: mdi:cellphone-remove
+    options:
+      - "(žádný)"
