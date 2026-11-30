@@ -126,6 +126,8 @@ Dashboard, senzory Bluetooth, párování z HA a automatika zesilovače: [docs/h
 
 **Hlasitost** v MPD (a tedy v Home Assistantu) ovládá přímo regulátor zvukovky a platí pro rádio i Bluetooth. Tlačítka na mobilu k tomu ztlumují jen zvuk z mobilu.
 
+**Poměr rádio / mobil.** Rádia bývají výrazně hlasitější než zvuk z mobilu a regulátor zvukovky má malý rozsah (u testované karty 28 dB). Když je mobil proti rádiu potichu, zeslab rádio: spusť instalaci s `RADIO_GAIN_DB`, např. `sudo RADIO_GAIN_DB=-20 bash 11-vm-instalace.sh`, nebo ve VM uprav násobitel `ttable` u `pcm.radioout` v `/etc/asound.conf` (0.316 = −10 dB, 0.100 = −20 dB) a pusť `sudo systemctl restart mpd`.
+
 **Latence Bluetooth** je kolem půl sekundy – na hudbu a podcasty bez problému, u videa je vidět.
 
 ## Nastavení
@@ -177,6 +179,7 @@ Tři stanice, které zakládá instalační skript, jsou jen ukázka – uprav s
 | Rádio se po hodinách začne zadrhávat | hlídá to služba sama (`STUTTER_RESTART`); v logu je „radio se zadrhava", viz [poznámky](docs/poznamky-k-navrhu.md#zadrhávání-rádia-po-hodinách-hraní) |
 | Rádio nehraje nebo chrčí, v logu MPD je „Failed to open/play" | služba přehrávač sama restartuje (`OUTPUT_HEAL`); historie stavu je v `/var/log/bt-audio-monitor.log` (viz `14-vm-monitor-instalace.sh`) |
 | Přehrávač je v HA nedostupný, i když VM běží | znovu načíst integraci MPD; automatizace z `ha/btaudio-automations.yaml` to dělá sama |
+| Mobil je proti rádiu potichu, rádio nejde dost ztlumit | zeslabit rádio přes `RADIO_GAIN_DB`, viz [Jak se to chová](#jak-se-to-chová) |
 | Šum, nekvalitní zvuk | [poznámky k návrhu – zvuk](docs/poznamky-k-navrhu.md#kvalita-zvuku) |
 | Stav služby | `curl -s http://127.0.0.1:8377/status` ve VM |
 

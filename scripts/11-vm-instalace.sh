@@ -19,6 +19,10 @@ set -euo pipefail
 
 BT_NAME="${BT_NAME:-BTaudio}"     # jmeno, ktere uvidi mobil v Bluetooth
 CARD="${CARD:-}"                 # ALSA id zvukovky; prazdne = prvni USB-Audio karta
+# Zeslabeni radia v dB (0 az -40). Regulator hlasitosti zvukovky je spolecny pro radio i mobil;
+# kdyz je mobil proti radiu potichu, zeslab radio (napr. RADIO_GAIN_DB=-20).
+# Prazdne = pri opakovanem spusteni nechat dosavadni hodnotu, pri prvni instalaci 0.
+RADIO_GAIN_DB="${RADIO_GAIN_DB:-}"
 
 [ "$(id -u)" = 0 ] || { echo "Spust pres sudo."; exit 1; }
 . /etc/os-release
@@ -65,6 +69,17 @@ fi
 echo ">>> zvukovka: $CARD"
 
 FIRST_INSTALL=1; grep -q "rate 48000" /etc/asound.conf 2>/dev/null && FIRST_INSTALL=0
+
+# zeslabeni radia: dB -> nasobitel pro ALSA (0 dB = 1.000, -20 dB = 0.100)
+RADIO_COEF=""
+if [ -z "$RADIO_GAIN_DB" ]; then
+  RADIO_COEF=$(awk '/^pcm\.radioout/{f=1} f && /ttable\.0\.0/{print $2; exit}' /etc/asound.conf 2>/dev/null || true)
+fi
+if [ -z "$RADIO_COEF" ]; then
+  RADIO_COEF=$(awk -v d="${RADIO_GAIN_DB:-0}" 'BEGIN{ d += 0; if (d > 0) d = 0; if (d < -40) d = -40; printf "%.3f", exp(d / 20 * log(10)) }')
+fi
+echo ">>> zeslabeni radia: nasobitel $RADIO_COEF"
+
 cat > /etc/asound.conf <<EOF
 # Vygenerovano skriptem bt-audio (11-vm-instalace.sh)
 # dmix: vic programu (MPD, Bluetooth) muze hrat do jedne zvukovky zaroven.
@@ -87,6 +102,15 @@ pcm.audioout {
     slave.pcm "audiodmix"
     # kvalitni prevod 44,1 -> 48 kHz pro Bluetooth (z balicku libasound2-plugins)
     rate_converter "speexrate_best"
+}
+# Cesta radia (MPD): pevne zeslabeni pred smichanim s Bluetooth.
+# Nasobitel: 1.000 = bez zeslabeni, 0.316 = -10 dB, 0.100 = -20 dB. Po zmene: systemctl restart mpd
+pcm.radioout {
+    type plug
+    slave.pcm "audiodmix"
+    rate_converter "speexrate_best"
+    ttable.0.0 $RADIO_COEF
+    ttable.1.1 $RADIO_COEF
 }
 pcm.!default {
     type plug
@@ -143,7 +167,7 @@ resampler {
 audio_output {
     type          "alsa"
     name          "USB zvukovka"
-    device        "audioout"
+    device        "radioout"
     format        "48000:16:2"
     # hardwarova hlasitost primo na zvukovce - plati pro radio i Bluetooth
     mixer_type    "hardware"

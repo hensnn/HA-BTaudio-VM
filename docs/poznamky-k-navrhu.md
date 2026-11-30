@@ -56,6 +56,10 @@ První pokus běžel na 44,1 kHz se softwarovou hlasitostí a s regulátorem `Sp
 
 U jiné zvukovky se regulátor může jmenovat jinak (`PCM`, `Master`…); název je v `/etc/mpd.conf` jako `mixer_control`.
 
+### Rádio je hlasitější než mobil
+
+Hardwarový regulátor je společný pro rádio i Bluetooth a u téhle karty má rozsah jen 28 dB. V provozu vyšlo, že mobil potřebuje zhruba o 20 dB víc než rádio: po přidání na zesilovači kvůli mobilu hrálo rádio příliš nahlas i na 5 %. Proto MPD nehraje přímo do sdíleného výstupu, ale přes `pcm.radioout` – ALSA `plug` s tabulkou `ttable`, která rádio před smícháním vynásobí pevným číslem (`RADIO_GAIN_DB` při instalaci). Bluetooth jde dál přes `audioout` bez zeslabení. Ověřeno měřením do souboru: násobitel 0.1 dá přesně −20 dB.
+
 ## Sdílený výstup a přepínání
 
 Zvukovku může v ALSA otevřít jen jeden program. Proto je nad ní `dmix`, do kterého hrají MPD i `bluealsa-aplay` zároveň. Bez další logiky by se rádio a mobil prostě smíchaly, takže přepínání řeší `bt-audio-daemon`:
