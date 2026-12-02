@@ -13,6 +13,7 @@ s MPD pres mpc, s bluealsa pres bluealsa-cli.
 Nastaveni: /etc/bt-audio.conf (KEY=VALUE).
 """
 import json
+import os
 import re
 import subprocess
 import threading
@@ -21,6 +22,7 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 CONF_FILE = "/etc/bt-audio.conf"
+USB_RESET = "/usr/local/bin/bt-audio-usb-reset"   # volitelny, viz 15-vm-usb-reset-instalace.sh
 CONF = {
     "HA_WEBHOOK_URL": "",          # http://HA:8123/api/webhook/<id>; prazdne = neposilat
     "API_PORT": "8377",
@@ -301,7 +303,26 @@ def heal_output():
         state["own_play_until"] = time.time() + 8
     run(["mpc", "-q", "play"])
     time.sleep(4)
-    log("po restartu MPD: " + ("hraje" if radio_state() == "play" else "NEHRAJE - vystup je porad nedostupny"))
+    if radio_state() == "play":
+        log("po restartu MPD: hraje")
+        wake.set()
+        return
+    log("po restartu MPD: NEHRAJE - vystup je porad nedostupny")
+    # Druhy stupen: reset virtualniho USB radice (chyba QEMU < 11.0.5 / 11.1.2 - zhruba
+    # 6,2 dne po startu radice prestane casovat zvukova data). Skript je volitelny
+    # (15-vm-usb-reset-instalace.sh); bez nej pomuze jen restart VM.
+    if os.path.exists(USB_RESET):
+        log("zkousim reset USB radice")
+        try:
+            subprocess.run([USB_RESET, "--force"], capture_output=True, timeout=120)
+        except Exception as e:
+            log("reset USB radice selhal: %s" % e)
+        time.sleep(2)
+        with lock:
+            state["own_play_until"] = time.time() + 8
+        run(["mpc", "-q", "play"])
+        time.sleep(4)
+        log("po resetu USB radice: " + ("hraje" if radio_state() == "play" else "NEHRAJE - pomuze restart VM"))
     wake.set()
 
 

@@ -146,7 +146,8 @@ Dashboard, senzory Bluetooth, párování z HA a automatika zesilovače: [docs/h
 | `PAUSE_PHONE_ON_RADIO` | `yes` | puštění rádia pozastaví mobil |
 | `PAIR_WINDOW` | `180` | délka párovacího okna (s) |
 | `STUTTER_RESTART` | `yes` | když se rádio začne zadrhávat, znovu navázat stream |
-| `OUTPUT_HEAL` | `yes` | když přehrávač neotevře zvukový výstup, restartovat ho a zkusit hrát znovu |
+| `OUTPUT_HEAL` | `yes` | když přehrávač neotevře zvukový výstup, restartovat ho a zkusit hrát znovu; když to nepomůže, resetovat USB řadič (je-li nainstalovaný skript 15) |
+| `USB_RESET_DAYS` | `4` | jen se skriptem 15: po kolika dnech v noci resetovat virtuální USB řadič (0 = vypnuto) |
 
 ### Přidání rádia
 
@@ -177,7 +178,8 @@ Tři stanice, které zakládá instalační skript, jsou jen ukázka – uprav s
 | Zvukovka není vidět | `cat /proc/asound/cards`; drží ji jiná běžící VM? |
 | HA se k přehrávači nepřipojí | `ss -ltn \| grep 6600` ve VM |
 | Rádio se po hodinách začne zadrhávat | hlídá to služba sama (`STUTTER_RESTART`); v logu je „radio se zadrhava", viz [poznámky](docs/poznamky-k-navrhu.md#zadrhávání-rádia-po-hodinách-hraní) |
-| Rádio nehraje nebo chrčí, v logu MPD je „Failed to open/play" | služba přehrávač sama restartuje (`OUTPUT_HEAL`); historie stavu je v `/var/log/bt-audio-monitor.log` (viz `14-vm-monitor-instalace.sh`) |
+| Po zhruba šesti dnech běhu rádio i Bluetooth chrčí nebo nehrají, v logu MPD je „Failed to open/play", pomůže restart VM | chyba QEMU starších než 11.0.5 / 11.1.2: aktualizuj Proxmox a VM vypni a zapni, nebo nainstaluj `15-vm-usb-reset-instalace.sh`; viz [poznámky](docs/poznamky-k-navrhu.md#zvuk-se-po-šesti-dnech-běhu-rozpadne-chyba-qemu) |
+| Rádio nehraje z jiného důvodu, v logu MPD je „Failed to open/play" | služba přehrávač sama restartuje (`OUTPUT_HEAL`); historie stavu je v `/var/log/bt-audio-monitor.log` (viz `14-vm-monitor-instalace.sh`) |
 | Přehrávač je v HA nedostupný, i když VM běží | znovu načíst integraci MPD; automatizace z `ha/btaudio-automations.yaml` to dělá sama |
 | Mobil je proti rádiu potichu, rádio nejde dost ztlumit | zeslabit rádio přes `RADIO_GAIN_DB`, viz [Jak se to chová](#jak-se-to-chová) |
 | Šum, nekvalitní zvuk | [poznámky k návrhu – zvuk](docs/poznamky-k-navrhu.md#kvalita-zvuku) |
@@ -213,6 +215,7 @@ Další omezení: kodeky SBC, aptX, aptX-HD (AAC a LDAC balíček v Debianu nem�
 | `scripts/12-vm-parovani.sh` | VM | párovací okno z příkazové řádky |
 | `scripts/13-vm-daemon-instalace.sh` | VM | nainstaluje řídicí službu |
 | `scripts/14-vm-monitor-instalace.sh` | VM | volitelný záznamník stavu zvukové cesty (diagnostika) |
+| `scripts/15-vm-usb-reset-instalace.sh` | VM | pravidelný reset virtuálního USB řadiče; potřeba jen na QEMU starším než 11.0.5 / 11.1.2 |
 | `vm/bt-audio-daemon.py` | VM | řídicí služba |
 | `ha/packages/btaudio.yaml` | Home Assistant | balíček: senzory Bluetooth, příkazy pro VM, výběr mobilu |
 | `ha/btaudio-automations.yaml` | Home Assistant | automatizace zesilovače, seznamu mobilů a přehrávače |

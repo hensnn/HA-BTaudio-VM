@@ -82,15 +82,23 @@ Co zásobu vyčerpá, se nám nepodařilo jednoznačně určit. Měřením jsme 
 
 Ověřeno pokusem: při umělém omezení příchozích dat streamu na 48 kbit/s hlídač zasáhl 6 sekund po prvním výpadku.
 
-## Selhání zvukového výstupu po dlouhém běhu
+## Zvuk se po šesti dnech běhu rozpadne (chyba QEMU)
 
-Jednou se po několika dnech běhu stalo, že rádio jen chrčelo a pak nehrálo nic, ani Bluetooth. V logu MPD bylo `Failed to play on … snd_pcm_poll_descriptors() failed: Broken pipe` a každý další pokus skončil `Failed to open audio output`. Pomohl až restart VM. Příčinu se nepodařilo najít: jádro VM ani hostitel v tu chvíli nic nehlásily a při pozdější kontrole přes `usbmon` na hostiteli odcházela na zvukovku bezchybná data (1000 paketů za sekundu po 192 bajtech).
+Příznak: VM běží několik dní bez potíží a pak najednou rádio i Bluetooth jen chrčí a zadrhávají se, nebo nehrají vůbec. V logu MPD je `Failed to play on … snd_pcm_poll_descriptors() failed: Broken pipe` a každý další pokus skončí `Failed to open audio output`, `bluealsa-aplay` hlásí jeden `ALSA playback PCM underrun` za druhým. Jádro VM ani hostitel nehlásí nic. Restart MPD nepomůže, restart VM ano – na dalších šest dní.
 
-Co je proti tomu nasazené:
+Příčina je chyba v emulaci řadiče xHCI v QEMU. Řadič počítá čas v mikrorámcích po 125 µs a při plánování izochronních přenosů (zvuk) se u čísla větší než 2^32 ztratila horní polovina. To nastane 2^32 × 125 µs = 6 dní, 5 hodin a 8 minut po spuštění řadiče. Od té chvíle QEMU zvuková data nečasuje a posílá je na zvukovku hned, jak přijdou. Opraveno je to v QEMU commitem `bfb82d57` („hw/usb/hcd-xhci: fix interval alignment after MFINDEX passes 2^32"), který je ve verzích 11.0.5 a 11.1.2 a novějších.
 
-- **Samooprava ve službě** (`OUTPUT_HEAL`): když MPD zahlásí selhání výstupu, služba restartuje MPD a `bluealsa-aplay` (nové procesy si sdílený výstup založí znovu) a zkusí hrát. Nejvýš jednou za 5 minut. Ověřeno pokusem s uměle obsazenou zvukovkou; proti skutečné závadě zatím ne.
-- **Záznamník** (`14-vm-monitor-instalace.sh`): každou minutu zapíše stav výstupu a skutečnou rychlost odběru vzorků. Při příští závadě bude vidět, kdy a jak začala.
+U nás to sedělo na minutu: při obou výpadcích šlo o první pokus něco přehrát po překročení této hranice a poslední přehrávání před ní bylo v pořádku. Třídenní nepřetržitý zátěžový test na mladší VM proběhl bez jediné chyby.
+
+Řešení:
+
+- **Trvalé:** aktualizovat Proxmox (`pve-qemu-kvm` 11.1.2 nebo novější, případně 11.0.5 a novější) a VM **vypnout a zapnout** – restart zevnitř nestačí, nový QEMU se použije až pro nově spuštěnou VM. Běžící verzi ukáže `qm status <vmid> --verbose | grep running-qemu`.
+- **Do té doby** (`15-vm-usb-reset-instalace.sh`): VM si řadič sama jednou za čtyři dny v noci odpojí a znovu připojí, když zrovna nic nehraje. Trvá to pět sekund a počítadlo se tím vynuluje. Zvukovka i Bluetooth dongle se načtou znovu, hlasitost zůstane.
+- **Záchrana při selhání** (`OUTPUT_HEAL`): když MPD zahlásí selhání výstupu, služba restartuje MPD a `bluealsa-aplay`; když to nepomůže a je nainstalovaný skript z předchozího bodu, resetuje řadič a zkusí hrát znovu. Nejvýš jednou za 5 minut. Ověřeno pokusem s uměle zablokovanou zvukovkou.
+- **Záznamník** (`14-vm-monitor-instalace.sh`): každou minutu zapíše stav výstupu, skutečnou rychlost odběru vzorků a stáří řadiče v hodinách (`usb=`).
 - **Home Assistant**: integrace MPD po výpadku VM někdy zůstane nedostupná, i když VM už běží. Automatizace ji po 3 minutách nedostupnosti znovu načte.
+
+Volumio na stejném hardwaru mělo podle všeho stejný problém – pomáhal mu pravidelný restart VM.
 
 Užitečná kontrola na hostiteli, když zvuk zlobí: `modprobe usbmon` a `cat /sys/kernel/debug/usb/usbmon/<sběrnice>u` – izochronní pakety na zvukovku mají mít stav 0 a délku 192 bajtů (48 kHz, stereo, 16 bitů).
 
