@@ -89,9 +89,9 @@ Příznak: po restartu VM nebo po delší pauze pustíš rádio, hraje minutu a�
 Co se děje:
 
 - V `/etc/mpd.conf` je `restore_paused "yes"`, aby rádio po restartu samo nezačalo hrát. Když ale MPD končí ve chvíli, kdy rádio hraje, nový MPD stream otevře, naplní si zásobu a zůstane v pauze. Stejně dopadne pauza z Home Assistantu nebo z MPD klienta.
-- V pauze MPD přestane ze spojení číst. Změřeno: zhruba 3 minuty po začátku pauzy je plná zásoba MPD i přijímací fronta jádra (dohromady kolem 1,8 MB, necelé 2 minuty zvuku při 128 kbit/s) a stanice dostane nulové okno. Chvíli spojení ještě drží (po 5 minutách posílala dál), později ho zahodí – bez FIN i RST, takže VM spojení dál vede jako otevřené. V provozu bylo po 36 minutách pauzy mrtvé.
+- V pauze MPD přestane ze spojení číst. Změřeno: zhruba 2 minuty po začátku pauzy je plná zásoba MPD i přijímací fronta jádra (dohromady kolem 1,8 MB, necelé 2 minuty zvuku při 128 kbit/s) a stanice dostane nulové okno. Co s takovým spojením udělá, záleží na ní: při pokusech ho držela i 38 minut a po obnovení čtení posílala dál, v provozu bylo po 36 minutách i po 24 hodinách mrtvé – bez FIN i RST, takže ho VM dál vedla jako otevřené. Na živé spojení se v pauze spolehnout nedá.
 - „Play" pak dohraje zásobu a další data už nepřijdou. MPD nemá u streamu žádný limit na čekání, do logu píše `Decoder is too slow` a čeká donekonečna.
-- Hlídač zadrhávání v tu chvíli pošle `stop`. Na něm se MPD 0.24.4 v provozu dvakrát zasekl: všechna vlákna čekala na zámek a port 6600 přestal přijímat spojení. `systemctl restart mpd` na takový proces čeká 90 sekund, než ho zabije.
+- Hlídač zadrhávání v tu chvíli pošle `stop` a `play`, což má navázat nové spojení. V provozu se ale MPD 0.24.4 dvakrát ze dvou případů právě v té chvíli zasekl: `stop` nedoběhl, všechna vlákna čekala na zámek a port 6600 přestal přijímat spojení. `systemctl restart mpd` na takový proces čeká 90 sekund, než ho zabije.
 - Kdo v tomhle stavu restartuje VM, nastraží past znovu: soubor stavu říká „hraje", takže MPD po startu skončí zase v pauze se streamem.
 
 Řešení ve službě `bt-audio-daemon`:
@@ -99,9 +99,11 @@ Co se děje:
 - **`PAUSE_TO_STOP`:** jakmile je MPD v pauze, služba pošle `stop`. Platí po startu VM i pro pauzu od uživatele. Fronta zůstane, další „play" naváže čerstvé spojení. Pauza se tím pádem u rádia chová jako zastavení.
 - **`HANG_RESTART`:** služba se každých 30 sekund zeptá MPD na stav. Po třech pokusech bez odpovědi (a jen když má služba `mpd` běžet) ho ukončí signálem KILL a spustí znovu; pokud rádio předtím hrálo, pustí ho. Totéž udělá hned, když MPD neodpoví po `stop` od hlídače zadrhávání. Nejvýš jednou za 5 minut.
 
-Ověřeno na běžící VM, bez zvuku: MPD spuštěný se stavem „pauza" služba do 3 sekund zastavila; MPD zmrazený signálem STOP byl za 94 sekund nahrazen novým procesem. Samotné zaseknutí na `stop` se uměle vyvolat nepodařilo (pauza 5 minut nestačí, spojení ještě žije).
+Ověřeno na běžící VM, bez zvuku: MPD spuštěný se stavem „pauza" služba do 3 sekund zastavila; MPD zmrazený signálem STOP byl za 94 sekund nahrazen novým procesem.
 
-K ladění se hodí druhý MPD s výstupem `null` na jiném portu – hraje „do prázdna" a nezapne zesilovač. Stav spojení na stream ukáže `ss -tinp` (položky `lastrcv` a `bytes_received`).
+Co se zopakovat podařilo a co ne: mrtvé spojení jde napodobit zahozením příchozích paketů streamu (`tc`, filtr na `ingress`). Druhý MPD pak po „play" dohrál zásobu, zastavil se na stejném místě jako v provozu a psal `Decoder is too slow`. Samotné zaseknutí se ale ve třech pokusech neukázalo – `stop` i následné `play` prošly, i s výstupem ALSA přes dmix, hardwarovým mixerem a dotazy na stav každých 10 sekund. Proč se MPD v provozu zasekl, tedy nevíme; `HANG_RESTART` proto nehledí na příčinu a hlídá jen to, jestli MPD odpovídá.
+
+K ladění se hodí druhý MPD na jiném portu s výstupem `null`, nebo s výstupem ALSA do tiché virtuální karty (`modprobe snd-dummy`) – hraje „do prázdna" a nezapne zesilovač. Stav spojení na stream ukáže `ss -tinp` (položky `lastrcv` a `bytes_received`).
 
 ## Zvuk se po šesti dnech běhu rozpadne (chyba QEMU)
 
