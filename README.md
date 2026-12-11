@@ -122,7 +122,8 @@ Dashboard, senzory Bluetooth, párování z HA a automatika zesilovače: [docs/h
 | Hraje mobil, pustíš rádio | mobil dostane povel „pauza" (AVRCP) a hraje rádio |
 | Hrálo jen z mobilu | po skončení je ticho |
 | Rádio zastavíš ručně | zůstane zastavené |
-| Restart VM | rádio samo nezačne; mobil se připojí, až na něm pustíš zvuk |
+| Rádio pozastavíš (pauza) | zastaví se – živý stream pozastavit nejde; další puštění naváže čerstvé spojení |
+| Restart VM | rádio samo nezačne (i když před restartem hrálo); mobil se připojí, až na něm pustíš zvuk |
 
 **Hlasitost** v MPD (a tedy v Home Assistantu) ovládá přímo regulátor zvukovky a platí pro rádio i Bluetooth. Tlačítka na mobilu k tomu ztlumují jen zvuk z mobilu.
 
@@ -147,6 +148,8 @@ Dashboard, senzory Bluetooth, párování z HA a automatika zesilovače: [docs/h
 | `PAIR_WINDOW` | `180` | délka párovacího okna (s) |
 | `STUTTER_RESTART` | `yes` | když se rádio začne zadrhávat, znovu navázat stream |
 | `OUTPUT_HEAL` | `yes` | když přehrávač neotevře zvukový výstup, restartovat ho a zkusit hrát znovu; když to nepomůže, resetovat USB řadič (je-li nainstalovaný skript 15) |
+| `PAUSE_TO_STOP` | `yes` | pauzu rádia změnit na zastavení (stream v pauze odumře a po obnovení by se přehrávač zasekl) |
+| `HANG_RESTART` | `yes` | když přehrávač přestane odpovídat na příkazy, ukončit ho a spustit znovu |
 | `USB_RESET_DAYS` | `4` | jen se skriptem 15: po kolika dnech v noci resetovat virtuální USB řadič (0 = vypnuto) |
 
 ### Přidání rádia
@@ -180,6 +183,7 @@ Tři stanice, které zakládá instalační skript, jsou jen ukázka – uprav s
 | Rádio se po hodinách začne zadrhávat | hlídá to služba sama (`STUTTER_RESTART`); v logu je „radio se zadrhava", viz [poznámky](docs/poznamky-k-navrhu.md#zadrhávání-rádia-po-hodinách-hraní) |
 | Po zhruba šesti dnech běhu rádio i Bluetooth chrčí nebo nehrají, v logu MPD je „Failed to open/play", pomůže restart VM | chyba QEMU starších než 11.0.5 / 11.1.2: aktualizuj Proxmox a VM vypni a zapni, nebo nainstaluj `15-vm-usb-reset-instalace.sh`; viz [poznámky](docs/poznamky-k-navrhu.md#zvuk-se-po-šesti-dnech-běhu-rozpadne-chyba-qemu) |
 | Rádio nehraje z jiného důvodu, v logu MPD je „Failed to open/play" | služba přehrávač sama restartuje (`OUTPUT_HEAL`); historie stavu je v `/var/log/bt-audio-monitor.log` (viz `14-vm-monitor-instalace.sh`) |
+| Po restartu VM nebo po delší pauze rádio hraje minutu dvě a pak ztichne, přehrávač nereaguje (`mpc status` skončí chybou) | stream odumřel v pauze a přehrávač se zasekl; služba tomu předchází (`PAUSE_TO_STOP`) a zaseknutý přehrávač sama restartuje (`HANG_RESTART`), v logu je „MPD neodpovida"; viz [poznámky](docs/poznamky-k-navrhu.md#pauza-živého-streamu-a-zaseknutý-přehrávač) |
 | Přehrávač je v HA nedostupný, i když VM běží | znovu načíst integraci MPD; automatizace z `ha/btaudio-automations.yaml` to dělá sama |
 | Mobil je proti rádiu potichu, rádio nejde dost ztlumit | zeslabit rádio přes `RADIO_GAIN_DB`, viz [Jak se to chová](#jak-se-to-chová) |
 | Šum, nekvalitní zvuk | [poznámky k návrhu – zvuk](docs/poznamky-k-navrhu.md#kvalita-zvuku) |

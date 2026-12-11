@@ -35,6 +35,8 @@ CONF = {
     "PAIR_WINDOW": "180",          # delka parovaciho okna (s)
     "STUTTER_RESTART": "yes",      # kdyz se radio zacne zadrhavat, znovu navazat stream
     "OUTPUT_HEAL": "yes",          # kdyz MPD neotevre zvukovy vystup, restartovat ho
+    "PAUSE_TO_STOP": "yes",        # pauzu radia zmenit na zastaveni (zivy stream v pauze odumre)
+    "HANG_RESTART": "yes",         # kdyz MPD prestane odpovidat, zabit ho a spustit znovu
 }
 
 lock = threading.RLock()
@@ -175,6 +177,80 @@ def radio_state():
     return "stop"
 
 
+def mpd_alive(timeout=10):
+    """Odpovida MPD na prikazy? (False i kdyz vubec nebezi.)"""
+    try:
+        r = subprocess.run(["mpc", "status"], capture_output=True, text=True, timeout=timeout)
+        return r.returncode == 0
+    except Exception:  # noqa: BLE001
+        return False
+
+
+hang_lock = threading.Lock()
+last_hang_restart = 0.0
+
+
+def restart_hung_mpd(play):
+    """MPD neodpovida (visi) -> zabit a spustit znovu. Nejvys jednou za 5 minut.
+
+    Stava se, kdyz ma MPD otevreny stream, ze ktereho prestala chodit data, a dostane
+    'stop': hlavni vlakno ceka na dekoder, ten na data, a prehravac uz neprijme zadny
+    prikaz. Bezny 'systemctl restart' by na nej cekal 90 s, proto nejdriv SIGKILL.
+    """
+    global last_hang_restart
+    if not yes("HANG_RESTART"):
+        return False
+    with hang_lock:
+        if time.time() - last_hang_restart < 300:
+            return False
+        last_hang_restart = time.time()
+        log("MPD neodpovida -> zabijim ho a spoustim znovu")
+        try:
+            subprocess.run(["systemctl", "kill", "-s", "KILL", "mpd.service"],
+                           capture_output=True, timeout=20)
+            time.sleep(1)
+            subprocess.run(["systemctl", "restart", "mpd.service"],
+                           capture_output=True, timeout=60)
+        except Exception as e:  # noqa: BLE001
+            log(f"restart MPD selhal: {e}")
+            return False
+        time.sleep(3)
+        # novy MPD obnovi posledni stav jako pauzu (restore_paused) se starym streamem;
+        # 'stop' ho zahodi, 'play' pak otevre cerstve spojeni
+        run(["mpc", "-q", "stop"])
+        if play:
+            with lock:
+                state["own_play_until"] = time.time() + 8
+            run(["mpc", "-q", "play"])
+            time.sleep(4)
+        log("po restartu MPD: " + ("odpovida, radio " + radio_state() if mpd_alive()
+                                   else "PORAD NEODPOVIDA"))
+        last_hang_restart = time.time()
+    wake.set()
+    return True
+
+
+def mpd_watchdog_loop():
+    """Jednou za 30 s zkusi, jestli MPD odpovida; po trech neuspesich za sebou ho restartuje."""
+    fails = 0
+    while True:
+        time.sleep(30)
+        if mpd_alive():
+            fails = 0
+            continue
+        fails += 1
+        if fails < 3:
+            continue
+        fails = 0
+        # nezasahovat, kdyz MPD nekdo zastavil schvalne nebo se prave restartuje
+        active = run(["systemctl", "is-active", "mpd.service"]).strip()
+        if active != "active":
+            continue
+        with lock:
+            was_playing = state["radio"] == "play" and not state["running"]
+        restart_hung_mpd(play=was_playing)
+
+
 def cancel_resume():
     global resume_timer
     with lock:
@@ -264,6 +340,13 @@ def mpd_loop():
     last = None
     while True:
         st = radio_state()
+        if st == "pause" and yes("PAUSE_TO_STOP"):
+            # Zivy stream se neda pozastavit: MPD prestane cist, stanice spojeni po chvili
+            # zahodi a pozdejsi "play" dohraje starou zasobu a zasekne se. Stava se to i
+            # po restartu VM (restore_paused vrati hrajici radio jako pauzu).
+            log("radio je v pauze -> zastavuji (zivy stream se neda pozastavit)")
+            run(["mpc", "-q", "stop"])
+            st = radio_state()
         if st != last:
             with lock:
                 state["radio"] = st
@@ -286,6 +369,10 @@ def restart_stream():
         state["own_play_until"] = time.time() + 8
     log("radio se zadrhava (dosla zasoba dat) -> znovu navazuji stream")
     run(["mpc", "-q", "stop"])
+    if not mpd_alive():
+        # stream uplne odumrel a MPD se na 'stop' zasekl
+        restart_hung_mpd(play=True)
+        return
     run(["mpc", "-q", "play"])
     wake.set()
 
@@ -555,7 +642,7 @@ class Api(BaseHTTPRequestHandler):
 def main():
     load_conf()
     log("bt-audio-daemon startuje; webhook " + ("nastaven" if CONF["HA_WEBHOOK_URL"] else "NENASTAVEN"))
-    for target in (bluealsa_loop, mpd_loop, mpd_log_loop, push_loop):
+    for target in (bluealsa_loop, mpd_loop, mpd_log_loop, mpd_watchdog_loop, push_loop):
         threading.Thread(target=target, daemon=True).start()
     srv = ThreadingHTTPServer(("0.0.0.0", int(num("API_PORT", 8377))), Api)
     srv.serve_forever()

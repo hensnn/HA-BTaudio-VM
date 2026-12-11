@@ -64,6 +64,13 @@ STUTTER_RESTART=yes
 
 # Kdyz MPD neotevre zvukovy vystup, restartovat ho a zkusit hrat znovu (yes/no)
 OUTPUT_HEAL=yes
+
+# Pauzu radia zmenit na zastaveni - zivy stream v pauze odumre a po obnoveni
+# by se prehravac zasekl (yes/no)
+PAUSE_TO_STOP=yes
+
+# Kdyz MPD prestane odpovidat na prikazy, zabit ho a spustit znovu (yes/no)
+HANG_RESTART=yes
 CONF
   chmod 640 /etc/bt-audio.conf
 fi

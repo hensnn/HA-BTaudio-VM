@@ -82,6 +82,27 @@ Co zásobu vyčerpá, se nám nepodařilo jednoznačně určit. Měřením jsme 
 
 Ověřeno pokusem: při umělém omezení příchozích dat streamu na 48 kbit/s hlídač zasáhl 6 sekund po prvním výpadku.
 
+## Pauza živého streamu a zaseknutý přehrávač
+
+Příznak: po restartu VM nebo po delší pauze pustíš rádio, hraje minutu až dvě a ztichne. Přehrávač pak nereaguje na nic – `mpc status` skončí na „Timeout while connecting", v Home Assistantu nejdou tlačítka. Další restart VM nepomůže, po něm se to zopakuje.
+
+Co se děje:
+
+- V `/etc/mpd.conf` je `restore_paused "yes"`, aby rádio po restartu samo nezačalo hrát. Když ale MPD končí ve chvíli, kdy rádio hraje, nový MPD stream otevře, naplní si zásobu a zůstane v pauze. Stejně dopadne pauza z Home Assistantu nebo z MPD klienta.
+- V pauze MPD přestane ze spojení číst. Změřeno: zhruba 3 minuty po začátku pauzy je plná zásoba MPD i přijímací fronta jádra (dohromady kolem 1,8 MB, necelé 2 minuty zvuku při 128 kbit/s) a stanice dostane nulové okno. Chvíli spojení ještě drží (po 5 minutách posílala dál), později ho zahodí – bez FIN i RST, takže VM spojení dál vede jako otevřené. V provozu bylo po 36 minutách pauzy mrtvé.
+- „Play" pak dohraje zásobu a další data už nepřijdou. MPD nemá u streamu žádný limit na čekání, do logu píše `Decoder is too slow` a čeká donekonečna.
+- Hlídač zadrhávání v tu chvíli pošle `stop`. Na něm se MPD 0.24.4 v provozu dvakrát zasekl: všechna vlákna čekala na zámek a port 6600 přestal přijímat spojení. `systemctl restart mpd` na takový proces čeká 90 sekund, než ho zabije.
+- Kdo v tomhle stavu restartuje VM, nastraží past znovu: soubor stavu říká „hraje", takže MPD po startu skončí zase v pauze se streamem.
+
+Řešení ve službě `bt-audio-daemon`:
+
+- **`PAUSE_TO_STOP`:** jakmile je MPD v pauze, služba pošle `stop`. Platí po startu VM i pro pauzu od uživatele. Fronta zůstane, další „play" naváže čerstvé spojení. Pauza se tím pádem u rádia chová jako zastavení.
+- **`HANG_RESTART`:** služba se každých 30 sekund zeptá MPD na stav. Po třech pokusech bez odpovědi (a jen když má služba `mpd` běžet) ho ukončí signálem KILL a spustí znovu; pokud rádio předtím hrálo, pustí ho. Totéž udělá hned, když MPD neodpoví po `stop` od hlídače zadrhávání. Nejvýš jednou za 5 minut.
+
+Ověřeno na běžící VM, bez zvuku: MPD spuštěný se stavem „pauza" služba do 3 sekund zastavila; MPD zmrazený signálem STOP byl za 94 sekund nahrazen novým procesem. Samotné zaseknutí na `stop` se uměle vyvolat nepodařilo (pauza 5 minut nestačí, spojení ještě žije).
+
+K ladění se hodí druhý MPD s výstupem `null` na jiném portu – hraje „do prázdna" a nezapne zesilovač. Stav spojení na stream ukáže `ss -tinp` (položky `lastrcv` a `bytes_received`).
+
 ## Zvuk se po šesti dnech běhu rozpadne (chyba QEMU)
 
 Příznak: VM běží několik dní bez potíží a pak najednou rádio i Bluetooth jen chrčí a zadrhávají se, nebo nehrají vůbec. V logu MPD je `Failed to play on … snd_pcm_poll_descriptors() failed: Broken pipe` a každý další pokus skončí `Failed to open audio output`, `bluealsa-aplay` hlásí jeden `ALSA playback PCM underrun` za druhým. Jádro VM ani hostitel nehlásí nic. Restart MPD nepomůže, restart VM ano – na dalších šest dní.
